@@ -1,0 +1,11 @@
+# Docker Desktop (Windows) amb usbipd-win: el dispositiu apareix dins la VM WSL2 de Docker.
+# Ús: docker compose -f docker-compose.yml -f docker-compose.windows.yml up -d --build
+services:
+  printer:
+    devices: !reset []
+    device_cgroup_rules: !reset []
+    privileged: true
+    volumes:
+      - /dev/bus/usb:/dev/bus/usb
+    ports: !override
+      - "8010:8000"

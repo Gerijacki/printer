@@ -1,0 +1,3 @@
+# Permet accedir a impressores USB sense root. Copia a /etc/udev/rules.d/
+# Canvia VID/PID pels de la teva impressora (`lsusb`).
+SUBSYSTEM=="usb", ATTR{idVendor}=="0416", ATTR{idProduct}=="5011", MODE="0666"

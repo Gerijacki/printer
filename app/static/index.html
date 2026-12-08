@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ca" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thermal · Print Service</title>
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffb000'/%3E%3Crect x='7' y='6' width='18' height='6' rx='2' fill='%2314110f'/%3E%3Crect x='9' y='14' width='14' height='12' fill='%2314110f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="brand-name">Thermal<em>/80</em></span>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Seccions">
+      <button role="tab" data-tab="quick" class="on">Ràpid</button>
+      <button role="tab" data-tab="ticket">Tiquet</button>
+      <button role="tab" data-tab="image">Imatge</button>
+      <button role="tab" data-tab="doc">Document</button>
+      <button role="tab" data-tab="codes">QR · Barres</button>
+      <button role="tab" data-tab="history">Historial <span class="count" id="hist-count" hidden></span></button>
+      <button role="tab" data-tab="settings">Estat</button>
+    </nav>
+    <div class="status" id="status" data-state="unknown" title="Estat de la impressora">
+      <span class="dot"></span><span id="status-text">connectant…</span>
+      <span class="qbadge" id="queue-badge" hidden></span>
+    </div>
+  </header>
+
+  <div class="banner" id="hw-banner" hidden role="alert"></div>
+
+  <main class="layout" id="layout">
+    <section class="panel" id="panel">
+      <!-- RÀPID -->
+      <div class="pane" data-pane="quick">
+        <h2 class="h">Imprimeix un text <small>en un segon</small></h2>
+        <textarea id="q-text" class="paper-input" rows="7" placeholder="Escriu aquí…&#10;Cada línia és una línia del tiquet." spellcheck="false">Hola món!
+Aquesta és la teva impressora tèrmica.</textarea>
+        <div class="toolbar">
+          <div class="seg" id="q-align" role="group" aria-label="Alineació">
+            <button data-v="left" class="on" title="Esquerra">⇤</button>
+            <button data-v="center" title="Centre">↔</button>
+            <button data-v="right" title="Dreta">⇥</button>
+          </div>
+          <label class="chip"><input type="checkbox" id="q-bold"><span>Negreta</span></label>
+          <label class="chip"><input type="checkbox" id="q-underline"><span>Subratllat</span></label>
+          <label class="chip"><input type="checkbox" id="q-invert"><span>Invertit</span></label>
+          <label class="chip"><input type="checkbox" id="q-fontb"><span>Font petita</span></label>
+        </div>
+        <div class="sliders">
+          <label>Amplada <b id="q-w-v">1×</b><input type="range" id="q-w" min="1" max="6" value="1"></label>
+          <label>Alçada <b id="q-h-v">1×</b><input type="range" id="q-h" min="1" max="6" value="1"></label>
+        </div>
+        <p class="hint">Consell: <kbd>Ctrl</kbd>+<kbd>Enter</kbd> imprimeix. Per a línies amb preu, QR o imatges usa <b>Tiquet</b>.</p>
+      </div>
+
+      <!-- TIQUET -->
+      <div class="pane" data-pane="ticket" hidden>
+        <div class="row between wrap">
+          <h2 class="h">Constructor de tiquet <small>arrossega per reordenar</small></h2>
+          <div class="tpl">
+            <select id="tpl-select" aria-label="Plantilles"></select>
+            <button class="btn ghost sm" id="tpl-load">Carrega</button>
+            <button class="btn ghost sm" id="tpl-save" title="Desa al servidor (clau admin) o en local">Desa…</button>
+            <button class="btn ghost sm danger" id="tpl-del" title="Esborra la plantilla">✕</button>
+          </div>
+        </div>
+        <div id="blocks" class="blocks"></div>
+        <div class="palette" id="palette" aria-label="Afegeix un bloc"></div>
+        <details class="data" id="tpl-data-box">
+          <summary>Dades de la plantilla <small>(JSON · variables <code>{{ nom }}</code>)</small></summary>
+          <textarea id="tpl-data" class="paper-input mono" rows="8" spellcheck="false">{}</textarea>
+          <p class="hint" id="tpl-data-hint">Les variables dels blocs es resolen amb aquestes dades, a la vista prèvia i en imprimir.</p>
+          <pre class="code" id="tpl-curl" hidden></pre>
+        </details>
+      </div>
+
+      <!-- IMATGE -->
+      <div class="pane" data-pane="image" hidden>
+        <h2 class="h">Imatge <small>logos, fotos, dibuixos</small></h2>
+        <label class="drop" id="drop" tabindex="0">
+          <input type="file" id="img-file" accept="image/*" hidden>
+          <span class="drop-ico">⬆</span>
+          <b>Arrossega una imatge aquí</b>
+          <span>o fes clic per triar-la · també pots enganxar-la (<kbd>Ctrl</kbd>+<kbd>V</kbd>)</span>
+        </label>
+        <div id="img-fields" class="fields"></div>
+      </div>
+
+      <!-- DOCUMENT -->
+      <div class="pane" data-pane="doc" hidden>
+        <h2 class="h">Document <small>markdown · html · pdf</small></h2>
+        <div class="seg wide" id="doc-mode" role="group">
+          <button data-v="md" class="on">Markdown</button>
+          <button data-v="html">HTML</button>
+          <button data-v="pdf">PDF</button>
+        </div>
+        <div id="doc-md">
+          <textarea id="doc-md-text" class="paper-input mono" rows="16" spellcheck="false"></textarea>
+          <p class="hint">Es converteix a text natiu: <b>#</b> títols, <b>-</b> llistes, taules, <b>---</b>, blocs de codi, cites i enllaços.</p>
+        </div>
+        <div id="doc-html" hidden>
+          <textarea id="doc-html-text" class="paper-input mono" rows="16" spellcheck="false"></textarea>
+          <p class="hint">Es renderitza a <b>576 px</b> d'ample (1 px CSS = 1 punt). Només recursos <code>data:</code>; sense xarxa.</p>
+        </div>
+        <div id="doc-pdf" hidden>
+          <label class="drop" id="pdf-drop" tabindex="0">
+            <input type="file" id="pdf-file" accept="application/pdf" hidden>
+            <span class="drop-ico">⬆</span>
+            <b id="pdf-name">Arrossega un PDF aquí</b>
+            <span>o fes clic per triar-lo</span>
+          </label>
+          <div class="fields">
+            <div class="fld"><label for="pdf-pages">Pàgines (p.ex. 1-3,5)</label><input type="text" id="pdf-pages" placeholder="totes"></div>
+          </div>
+        </div>
+        <div class="fields" id="doc-raster" hidden>
+          <div class="fld"><label for="doc-dither">Tramat</label>
+            <select id="doc-dither"><option value="threshold">Llindar (text/logos)</option><option value="floyd">Difús (fotos)</option></select></div>
+          <div class="fld range"><label for="doc-thr">Llindar <span class="rv" id="doc-thr-v">160</span></label>
+            <input type="range" id="doc-thr" min="40" max="230" value="160"></div>
+        </div>
+      </div>
+
+      <!-- CODIS -->
+      <div class="pane" data-pane="codes" hidden>
+        <h2 class="h">QR i codis de barres</h2>
+        <div class="seg wide" id="code-kind" role="group">
+          <button data-v="qr" class="on">Codi QR</button>
+          <button data-v="barcode">Codi de barres</button>
+        </div>
+        <div id="code-fields" class="fields"></div>
+      </div>
+
+      <!-- HISTORIAL -->
+      <div class="pane" data-pane="history" hidden>
+        <h2 class="h">Historial <small>últims treballs</small></h2>
+        <ul class="jobs" id="jobs"><li class="empty">Encara no s'ha imprimit res.</li></ul>
+      </div>
+
+      <!-- ESTAT -->
+      <div class="pane" data-pane="settings" hidden>
+        <h2 class="h">Estat i configuració</h2>
+        <dl class="kv" id="kv"></dl>
+        <div class="grid2">
+          <button class="btn" id="act-test">Pàgina de prova</button>
+          <button class="btn" id="act-feed">Avança paper</button>
+          <button class="btn" id="act-cut">Talla</button>
+          <button class="btn" id="act-drawer">Obre calaix</button>
+        </div>
+        <h3 class="h3">Accés</h3>
+        <label class="field">API key
+          <div class="row">
+            <input type="password" id="key-input" placeholder="X-API-Key" autocomplete="off">
+            <button class="btn" id="key-save">Desa</button>
+          </div>
+        </label>
+        <section id="keys-box" hidden>
+          <h3 class="h3">Claus d'accés per a aplicacions</h3>
+          <ul class="jobs keys" id="keys-list"></ul>
+          <div class="row wrap keyform">
+            <input type="text" id="key-name" placeholder="Nom (p.ex. caixa, home-assistant)" maxlength="40">
+            <label class="chip"><input type="checkbox" id="kp-print" checked><span>imprimir</span></label>
+            <label class="chip"><input type="checkbox" id="kp-read"><span>llegir</span></label>
+            <label class="chip"><input type="checkbox" id="kp-admin"><span>admin</span></label>
+            <button class="btn" id="key-create">Crea clau</button>
+          </div>
+          <pre class="code" id="key-new" hidden></pre>
+        </section>
+        <h3 class="h3">Preferències</h3>
+        <div class="toolbar">
+          <label class="chip"><input type="checkbox" id="pref-sound"><span>So d'impressió</span></label>
+          <label class="chip"><input type="checkbox" id="pref-light"><span>Tema clar</span></label>
+          <a class="btn ghost" href="docs" target="_blank" rel="noopener">API · Swagger ↗</a>
+        </div>
+        <h3 class="h3">Exemple d'ús</h3>
+        <pre class="code" id="curl-example"></pre>
+      </div>
+    </section>
+
+    <aside class="stage" aria-label="Vista prèvia del tiquet">
+      <div class="printer" aria-hidden="true">
+        <div class="printer-top"><span class="led" id="led"></span><span class="printer-label">TP·80</span></div>
+        <div class="slot"></div>
+      </div>
+      <div class="paper-wrap" id="paper-wrap">
+        <div class="paper" id="paper"></div>
+      </div>
+      <div class="actions">
+        <label class="chip"><input type="checkbox" id="opt-cut" checked><span>Tallar</span></label>
+        <label class="num">Còpies <input type="number" id="opt-copies" min="1" max="10" value="1"></label>
+        <button class="btn primary big" id="print-btn"><span class="btn-ico">⎙</span><span id="print-label">Imprimeix</span></button>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="key-dialog">
+    <form method="dialog" class="dlg">
+      <h3>Clau d'accés</h3>
+      <p>Aquest servidor demana una API key.</p>
+      <input type="password" id="dlg-key" placeholder="X-API-Key" autocomplete="off" autofocus>
+      <div class="row end"><button class="btn primary" value="ok">Entra</button></div>
+    </form>
+  </dialog>
+
+  <div id="toasts" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

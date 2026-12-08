@@ -1,0 +1,36 @@
+services:
+  printer:
+    build: .
+    container_name: thermal-printer
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data          # SQLite: historial, plantilles, claus
+    # Passthrough USB (Linux). Si no funciona amb només això, afegeix `privileged: true`.
+    devices:
+      - /dev/bus/usb:/dev/bus/usb
+    device_cgroup_rules:
+      - "c 189:* rmw"
+
+  # HTTPS automàtic (Let's Encrypt). Ús: PUBLIC_HOST=print.exemple.com docker compose --profile caddy up -d
+  caddy:
+    profiles: ["caddy"]
+    image: caddy:2-alpine
+    container_name: thermal-caddy
+    restart: unless-stopped
+    depends_on: [printer]
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
