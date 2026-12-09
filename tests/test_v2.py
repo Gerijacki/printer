@@ -257,3 +257,43 @@ def test_callback_is_signed(client):
         srv.shutdown()
     assert client.post("/api/print/text", headers=H, params={"callback_url": "ftp://x"},
                        json={"text": "x"}).status_code == 422
+
+
+# ------------------------------------------------------------ tiquets SSE
+def _open_sse(client, ticket):
+    with client.stream("GET", f"/api/events?ticket={ticket}") as r:
+        return r.status_code
+
+
+def test_events_ticket_flow(client):
+    from app.main import auth
+    assert client.post("/api/events/ticket").status_code == 401
+    r = client.post("/api/events/ticket", headers=H)
+    assert r.status_code == 200 and r.json()["expires_in"] == 60
+    t = r.json()["ticket"]
+    assert _open_sse(client, t) == 200
+    assert _open_sse(client, t) == 401            # un sol ús
+
+    t2 = client.post("/api/events/ticket", headers=H).json()["ticket"]
+    who, _ = auth._tickets[t2]
+    auth._tickets[t2] = (who, 0.0)                # caducat
+    assert _open_sse(client, t2) == 401
+
+
+def test_events_ticket_needs_read(client):
+    key = client.post("/api/keys", headers=H, json={"name": "nomes-print", "perms": ["print"]}).json()["key"]
+    assert client.post("/api/events/ticket", headers={"X-API-Key": key}).status_code == 403
+
+
+def test_key_in_url_rejected(client):
+    assert client.get("/api/events?key=secret").status_code == 401
+    assert client.get("/api/jobs?key=secret").status_code == 401
+
+
+def test_access_log_redaction():
+    import logging
+    from app.main import _RedactAccess
+    rec = logging.LogRecord("uvicorn.access", 20, "", 0, '%s - "%s %s HTTP/%s" %d',
+                            ("1.2.3.4:5", "GET", "/api/events?ticket=abc&x=1", "1.1", 200), None)
+    _RedactAccess().filter(rec)
+    assert "abc" not in rec.getMessage() and "ticket=***" in rec.getMessage()

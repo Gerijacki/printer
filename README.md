@@ -23,6 +23,11 @@ docker compose -f docker-compose.yml -f docker-compose.windows.yml up -d --build
 `API_KEY` (.env) és la clau mestra. Des del dashboard (Estat) crea claus per app amb permisos
 `print` (imprimir), `read` (consultar) i `admin` (plantilles i claus). Capçalera `X-API-Key` o `Authorization: Bearer`.
 
+La clau **només** s'accepta per capçalera (mai per URL: acabaria als logs i proxies). El stream en viu
+(`/api/events`) s'obre amb un tiquet d'un sol ús de 60 s: `POST /api/events/ticket` (permís `read`) →
+`GET /api/events?ticket=…`. `ALLOW_QUERY_KEY=1` reactiva `?key=` (deprecat, amb avís als logs).
+L'access log d'uvicorn amaga `key=`/`ticket=`. Al navegador fes servir claus `read`+`print`, no la mestra.
+
 ## Exemples
 ```bash
 # Text

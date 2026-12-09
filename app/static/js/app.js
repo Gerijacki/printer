@@ -463,10 +463,21 @@ function renderJobs() {
 }
 
 let es, poll;
-function connectEvents() {
+async function connectEvents() {
   es?.close();
   clearInterval(poll);
-  es = new EventSource(`/api/events?key=${encodeURIComponent(getKey())}`);
+  let ticket;
+  try {
+    ({ ticket } = await api('/api/events/ticket', { method: 'POST' }));
+  } catch {
+    $('#status').dataset.state = 'bad';
+    $('#status-text').textContent = 'sense connexió';
+    poll = setInterval(async () => {
+      try { await api('/api/status'); clearInterval(poll); connectEvents(); } catch { /* segueix */ }
+    }, 4000);
+    return;
+  }
+  es = new EventSource(`/api/events?ticket=${encodeURIComponent(ticket)}`);
   es.onmessage = (m) => { try { applySnapshot(JSON.parse(m.data)); } catch { /* ignora */ } };
   es.onerror = () => {
     $('#status').dataset.state = 'bad';

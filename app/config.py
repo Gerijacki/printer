@@ -39,6 +39,7 @@ class Settings:
     history_size: int
     db_path: str
     status_guard: bool
+    allow_query_key: bool
     callback_secret: str
     max_print_height_mm: int
     jobs_keep: int
@@ -69,6 +70,7 @@ def load_settings() -> Settings:
         history_size=_int("HISTORY_SIZE", 40),
         db_path=_str("DB_PATH", os.path.join(_str("DATA_DIR", "./data"), "printer.db")),
         status_guard=_str("STATUS_GUARD", "0") in {"1", "true", "yes"},
+        allow_query_key=_str("ALLOW_QUERY_KEY", "0") in {"1", "true", "yes"},
         callback_secret=_str("CALLBACK_SECRET") or _str("API_KEY"),
         max_print_height_mm=_int("MAX_PRINT_HEIGHT_MM", 600),
         jobs_keep=_int("JOBS_KEEP", 300),

@@ -31,7 +31,7 @@ def test_auth_required(client):
     assert client.get("/api/status").status_code == 401
     assert client.get("/api/status", headers={"X-API-Key": "nope"}).status_code == 401
     assert client.get("/api/status", headers=H).status_code == 200
-    assert client.get("/api/status?key=secret").status_code == 200
+    assert client.get("/api/status?key=secret").status_code == 401  # clau per URL ja no s'accepta
 
 
 def test_print_text(client):

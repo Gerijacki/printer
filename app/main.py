@@ -7,6 +7,7 @@ import binascii
 import io
 import json
 import logging
+import re
 import time
 import uuid
 from collections import defaultdict, deque
@@ -19,7 +20,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response, Streami
 from fastapi.staticfiles import StaticFiles
 
 from . import render, richtext, templating
-from .auth import Auth, Principal
+from .auth import TICKET_TTL, Auth, Principal
 from .config import Settings, load_settings
 from .db import DB
 from .models import (
@@ -31,6 +32,20 @@ from .printer import JobManager, PrinterError, PrinterLink, valid_callback
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("printer")
+
+_SECRET_QS = re.compile(r'([?&](?:key|ticket)=)[^&\s"]+')
+
+
+class _RedactAccess(logging.Filter):
+    """Amaga key=/ticket= a l'access log d'uvicorn."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(_SECRET_QS.sub(r"\1***", a) if isinstance(a, str) else a for a in record.args)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactAccess())
 
 VERSION = "2.0.0"
 STATIC = Path(__file__).parent / "static"
@@ -374,8 +389,16 @@ async def list_jobs():
     return [j.public() for j in jobs.recent(100)]
 
 
-@api.get("/events", summary="Stream SSE amb l'estat en viu", dependencies=[Depends(READ)])
-async def events(request: Request):
+@api.post("/events/ticket", summary="Tiquet d'un sol ús (60 s) per obrir el stream SSE")
+async def events_ticket(who: Principal = Depends(READ)):
+    return {"ticket": auth.issue_ticket(who), "expires_in": TICKET_TTL}
+
+
+@api.get("/events", summary="Stream SSE amb l'estat en viu (cal ?ticket=)")
+async def events(request: Request, ticket: str | None = Query(None)):
+    who = auth.consume_ticket(ticket)
+    if who is None or not who.can("read"):
+        raise HTTPException(401, "Tiquet invàlid o caducat")
     q = jobs.subscribe()
 
     async def gen():
