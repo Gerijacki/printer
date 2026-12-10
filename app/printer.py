@@ -4,9 +4,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import os
+import socket
 import threading
 import time
 import urllib.request
@@ -193,14 +195,43 @@ class Job:
                 "size": self.size, "reprintable": self.reprintable, "key": self.key_name}
 
 
-def _send_callback(url: str, secret: str, payload: dict) -> None:
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **kw):  # un callback no ha de seguir redireccions (evita SSRF)
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
+def callback_host_ok(url: str, s: Settings) -> bool:
+    """Bloqueja destinacions internes (SSRF) tret que s'hagin permès explícitament."""
+    host = (urlparse(url).hostname or "").lower()
+    if not host:
+        return False
+    if host in s.callback_allowed_hosts or s.callback_allow_private:
+        return True
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if not ip.is_global:
+            return False
+    return True
+
+
+def _send_callback(url: str, secret: str, payload: dict, s: Settings) -> None:
+    if not callback_host_ok(url, s):
+        log.warning("Callback bloquejat (destinació no pública): %s", urlparse(url).netloc)
+        return
     body = json.dumps(payload).encode()
     sig = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest() if secret else ""
     req = urllib.request.Request(url, data=body, method="POST", headers={
         "Content-Type": "application/json", "X-Signature": f"sha256={sig}",
         "User-Agent": "thermal-print-service"})
     try:
-        urllib.request.urlopen(req, timeout=5).read(1024)
+        _opener.open(req, timeout=5).read(1024)
     except Exception as exc:
         log.warning("Callback %s ha fallat: %s", urlparse(url).netloc, exc)
 
@@ -294,7 +325,7 @@ class JobManager:
             self._publish()
             if job.callback_url:
                 asyncio.create_task(asyncio.to_thread(
-                    _send_callback, job.callback_url, self.s.callback_secret, job.public()))
+                    _send_callback, job.callback_url, self.s.callback_secret, job.public(), self.s))
 
     async def _poll(self) -> None:
         while True:

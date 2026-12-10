@@ -1,0 +1,19 @@
+[project]
+name = "thermal-print-service"
+version = "2.0.0"
+description = "Self-hosted HTTP print server for 80 mm ESC/POS thermal printers"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E701", "E702", "E501", "B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

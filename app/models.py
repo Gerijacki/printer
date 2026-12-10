@@ -1,7 +1,7 @@
 """Models Pydantic: blocs de ticket i peticions de l'API."""
 from __future__ import annotations
 
-from typing import Annotated, Literal, Union
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -89,17 +89,7 @@ class DrawerBlock(BaseModel):
 
 
 Block = Annotated[
-    Union[
-        TextBlock,
-        ColumnsBlock,
-        LineBlock,
-        QRBlock,
-        BarcodeBlock,
-        ImageBlock,
-        FeedBlock,
-        CutBlock,
-        DrawerBlock,
-    ],
+    TextBlock | ColumnsBlock | LineBlock | QRBlock | BarcodeBlock | ImageBlock | FeedBlock | CutBlock | DrawerBlock,
     Field(discriminator="type"),
 ]
 

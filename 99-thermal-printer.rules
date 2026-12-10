@@ -1,3 +1,4 @@
 # Permet accedir a impressores USB sense root. Copia a /etc/udev/rules.d/
-# Canvia VID/PID pels de la teva impressora (`lsusb`).
-SUBSYSTEM=="usb", ATTR{idVendor}=="0416", ATTR{idProduct}=="5011", MODE="0666"
+# Canvia VID/PID pels de la teva impressora (`lsusb`). Exemple: 0483:5743 (TP Easy 80).
+# MODE 0660 + grup plugdev: afegeix el teu usuari amb `sudo usermod -aG plugdev $USER`.
+SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="5743", MODE="0660", GROUP="plugdev"

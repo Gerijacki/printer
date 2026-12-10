@@ -6,7 +6,8 @@ import re
 from datetime import date, datetime
 from typing import Any
 
-from jinja2 import StrictUndefined, TemplateError as JinjaError, UndefinedError
+from jinja2 import StrictUndefined, UndefinedError
+from jinja2 import TemplateError as JinjaError
 from jinja2.sandbox import SandboxedEnvironment, SecurityError
 from pydantic import TypeAdapter, ValidationError
 

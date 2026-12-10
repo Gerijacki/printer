@@ -24,9 +24,28 @@ from .auth import TICKET_TTL, Auth, Principal
 from .config import Settings, load_settings
 from .db import DB
 from .models import (
-    BarcodeBlock, ColumnsBlock, CutBlock, CutRequest, DrawerBlock, DrawerRequest, FeedBlock,
-    FeedRequest, HtmlRequest, ImageBlock, ImageRequest, KeyIn, LineBlock, MarkdownRequest, QRBlock,
-    RawRequest, ReceiptRequest, TemplateIn, TemplatePreview, TemplatePrint, TextBlock, TextRequest,
+    BarcodeBlock,
+    ColumnsBlock,
+    CutBlock,
+    CutRequest,
+    DrawerBlock,
+    DrawerRequest,
+    FeedBlock,
+    FeedRequest,
+    HtmlRequest,
+    ImageBlock,
+    ImageRequest,
+    KeyIn,
+    LineBlock,
+    MarkdownRequest,
+    QRBlock,
+    RawRequest,
+    ReceiptRequest,
+    TemplateIn,
+    TemplatePreview,
+    TemplatePrint,
+    TextBlock,
+    TextRequest,
 )
 from .printer import JobManager, PrinterError, PrinterLink, valid_callback
 
@@ -77,9 +96,40 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_me
 @app.middleware("http")
 async def limit_body(request: Request, call_next):
     length = request.headers.get("content-length")
-    if length and length.isdigit() and int(length) > settings.max_body_mb * 1024 * 1024:
+    limit = settings.max_body_mb * 1024 * 1024
+    if length and length.isdigit() and int(length) > limit:
         return JSONResponse({"detail": "Petició massa gran"}, status_code=413)
+    if request.method in {"POST", "PUT", "PATCH"} and not length:
+        # sense Content-Length (chunked): llegim amb límit
+        body = b""
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > limit:
+                return JSONResponse({"detail": "Petició massa gran"}, status_code=413)
+        sent = False
+
+        async def receive():
+            nonlocal sent
+            if sent:
+                return {"type": "http.disconnect"}
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        request = Request(request.scope, receive)
     return await call_next(request)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    resp = await call_next(request)
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    if not request.url.path.startswith(("/docs", "/redoc")):
+        resp.headers.setdefault("Content-Security-Policy",
+                                "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+                                "frame-ancestors 'none'")
+    return resp
 
 
 _hits: dict[str, deque] = defaultdict(deque)
@@ -91,6 +141,9 @@ def rate_limit(request: Request) -> None:
     q = _hits[ip]
     while q and now - q[0] > 60:
         q.popleft()
+    if len(_hits) > 5000:  # evita creixement il·limitat
+        for k in [k for k, v in _hits.items() if not v or now - v[-1] > 60]:
+            del _hits[k]
     if len(q) >= settings.rate_limit_per_min:
         raise HTTPException(429, "Massa peticions, espera un moment")
     q.append(now)
@@ -118,7 +171,7 @@ async def _dispatch(kind: str, title: str, data: bytes, o: PrintOpts, who: Princ
         return JSONResponse(job.public(), status_code=202)
     try:
         await asyncio.wait_for(job.done.wait(), o.timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         return JSONResponse(job.public(), status_code=202)
     if job.status == "error":
         raise HTTPException(502, f"Error d'impressió: {job.error}")
@@ -410,7 +463,7 @@ async def events(request: Request, ticket: str | None = Query(None)):
                 try:
                     snap = await asyncio.wait_for(q.get(), 15)
                     yield f"data: {json.dumps(snap)}\n\n"
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     yield ": ping\n\n"
         finally:
             jobs.unsubscribe(q)

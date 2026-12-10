@@ -9,7 +9,7 @@ from markdown_it import MarkdownIt
 from PIL import Image, ImageOps
 
 from .config import Settings
-from .models import (ColumnsBlock, CutBlock, FeedBlock, ImageBlock, LineBlock, TextBlock)
+from .models import CutBlock, FeedBlock, ImageBlock, LineBlock, TextBlock
 from .render import RenderError, wrap_line, wrap_text
 
 _md = MarkdownIt("commonmark").enable("table").enable("strikethrough")
@@ -70,7 +70,7 @@ def _table_lines(rows: list[list[str]], cols: int) -> list[str]:
             raise RenderError("Taula massa ampla per al paper")
     numeric = [all(_NUM.match(r[i]) or not r[i] for r in rows[1:]) and len(rows) > 1 for i in range(n)]
     lines: list[str] = []
-    for ri, r in enumerate(rows):
+    for r in rows:
         wrapped = [wrap_line(c, widths[i]) or [""] for i, c in enumerate(r)]
         for k in range(max(len(w) for w in wrapped)):
             parts = []
@@ -184,7 +184,6 @@ def markdown_to_blocks(md: str, s: Settings) -> list:
                     j += 1
                 if rows:
                     lines = _table_lines(rows, cols)
-                    hn = 0
                     # el cap pot ocupar diverses línies si hi ha text embolcallat
                     hdr_len = len(_table_lines(rows[:1], cols)) if head_rows else 0
                     if hdr_len:

@@ -292,6 +292,7 @@ def test_key_in_url_rejected(client):
 
 def test_access_log_redaction():
     import logging
+
     from app.main import _RedactAccess
     rec = logging.LogRecord("uvicorn.access", 20, "", 0, '%s - "%s %s HTTP/%s" %d',
                             ("1.2.3.4:5", "GET", "/api/events?ticket=abc&x=1", "1.1", 200), None)

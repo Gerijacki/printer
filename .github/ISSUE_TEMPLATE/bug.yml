@@ -1,0 +1,13 @@
+name: Bug report
+description: Something is not working
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: Steps, expected vs actual }
+    validations: { required: true }
+  - type: input
+    id: printer
+    attributes: { label: Printer model and OS }
+  - type: markdown
+    attributes: { value: "Do not paste API keys or secrets." }

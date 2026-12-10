@@ -44,6 +44,9 @@ class Settings:
     max_print_height_mm: int
     jobs_keep: int
     cors_origins: list[str]
+    callback_allow_private: bool = False
+    callback_allowed_hosts: tuple[str, ...] = ()
+    auth_fail_limit: int = 10
 
 
 def load_settings() -> Settings:
@@ -75,4 +78,7 @@ def load_settings() -> Settings:
         max_print_height_mm=_int("MAX_PRINT_HEIGHT_MM", 600),
         jobs_keep=_int("JOBS_KEEP", 300),
         cors_origins=cors,
+        callback_allow_private=_str("CALLBACK_ALLOW_PRIVATE", "0") in {"1", "true", "yes"},
+        callback_allowed_hosts=tuple(h.strip().lower() for h in _str("CALLBACK_ALLOWED_HOSTS").split(",") if h.strip()),
+        auth_fail_limit=_int("AUTH_FAIL_LIMIT_PER_MIN", 10),
     )

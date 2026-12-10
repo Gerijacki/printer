@@ -1,62 +1,69 @@
-﻿# Thermal Print Service
+# Thermal Print Service
 
-Plataforma d'impressió (FastAPI + python-escpos) per a impressores tèrmiques ESC/POS 80 mm
-(Iggual TP7001 / TP Easy 80): API HTTP, plantilles amb dades, Markdown/HTML/PDF i dashboard web.
+[English](README.md) · [Català](README.ca.md)
 
-## Posada en marxa (servidor Linux)
+[![CI](https://github.com/Gerijacki/printer/actions/workflows/ci.yml/badge.svg)](https://github.com/Gerijacki/printer/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
+
+Self-hosted print server for **80 mm ESC/POS thermal receipt printers** (tested with Iggual TP7001 / TP Easy 80).
+Print from any app with a simple HTTP API: text, receipts, images, Markdown, HTML, PDF, QR codes and barcodes,
+reusable Jinja2 templates, a persistent job queue, live status (SSE) and a web dashboard.
+
+## Features
+- REST API (FastAPI) with OpenAPI docs at `/docs`
+- Per-app API keys with `read` / `print` / `admin` permissions (stored hashed)
+- Templates with data (sandboxed Jinja2), Markdown / HTML / PDF printing, QR and barcodes
+- Persistent queue (SQLite), automatic resume after restart, reprint
+- HMAC-signed webhooks (callbacks) with SSRF protection, live events via one-time SSE tickets
+- Prometheus metrics (`/metrics`), rate limiting, security headers
+- Docker (+ optional Caddy HTTPS), Windows via usbipd, no-printer `dummy` mode for development
+
+## Quick start (Linux server)
 ```bash
-cp .env.example .env        # edita API_KEY (i VID/PID; mira `lsusb`)
+cp .env.example .env        # set API_KEY (and VID/PID, see `lsusb`)
 sudo cp 99-thermal-printer.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
 docker compose up -d --build
 ```
-Dashboard: `http://servidor:8000` · Swagger: `/docs` · Mètriques: `/metrics`.
-HTTPS: `PUBLIC_HOST=print.exemple.com docker compose --profile caddy up -d` (Caddy + Let's Encrypt).
-Les dades (historial, plantilles, claus) es guarden a `./data` (SQLite).
+Dashboard: `http://server:8000` · Swagger: `/docs` · Metrics: `/metrics`.
+HTTPS: `PUBLIC_HOST=print.example.com docker compose --profile caddy up -d`.
+Data (history, templates, keys) lives in `./data` (SQLite).
 
 ### Windows + Docker Desktop
 ```powershell
-.\scripts\attach-usb.ps1 -VidPid 0483:5743     # 1a vegada com a administrador (usbipd-win)
+.\scripts\attach-usb.ps1 -VidPid 0483:5743     # first time as administrator (usbipd-win)
 docker compose -f docker-compose.yml -f docker-compose.windows.yml up -d --build
 ```
 
-## Claus i permisos
-`API_KEY` (.env) és la clau mestra. Des del dashboard (Estat) crea claus per app amb permisos
-`print` (imprimir), `read` (consultar) i `admin` (plantilles i claus). Capçalera `X-API-Key` o `Authorization: Bearer`.
-
-La clau **només** s'accepta per capçalera (mai per URL: acabaria als logs i proxies). El stream en viu
-(`/api/events`) s'obre amb un tiquet d'un sol ús de 60 s: `POST /api/events/ticket` (permís `read`) →
-`GET /api/events?ticket=…`. `ALLOW_QUERY_KEY=1` reactiva `?key=` (deprecat, amb avís als logs).
-L'access log d'uvicorn amaga `key=`/`ticket=`. Al navegador fes servir claus `read`+`print`, no la mestra.
-
-## Exemples
+## Examples
 ```bash
-# Text
 curl -X POST $URL/api/print/text -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
-  -d '{"text":"Hola!","align":"center","bold":true,"width":2,"height":2}'
+  -d '{"text":"Hello!","align":"center","bold":true,"width":2,"height":2}'
 
-# Markdown
 curl -X POST $URL/api/print/markdown -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
-  -d '{"markdown":"# Compra\n- llet\n- pa\n"}'
+  -d '{"markdown":"# Shopping\n- milk\n- bread\n"}'
 
-# PDF
-curl -X POST $URL/api/print/pdf -H "X-API-Key: $KEY" -F file=@factura.pdf -F pages=1-2
-
-# Plantilla amb dades (creada al dashboard o via POST /api/templates)
-curl -X POST $URL/api/templates/albara/print -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
-  -d '{"data":{"num":"A-1","linies":[{"q":2,"nom":"Cafè","preu":1.5}],"total":3}}'
+curl -X POST $URL/api/print/pdf -H "X-API-Key: $KEY" -F file=@invoice.pdf -F pages=1-2
 ```
-Qualsevol `print/*` accepta `?wait=false` (respon 202 i continua) i `?callback_url=https://...`
-(rep un POST amb el resultat, signat amb HMAC-SHA256 a `X-Signature`, secret `CALLBACK_SECRET`).
+Every `print/*` endpoint accepts `?wait=false` (returns 202) and `?callback_url=https://...`
+(POST with the result, signed with HMAC-SHA256 in `X-Signature`, secret `CALLBACK_SECRET`).
+Callbacks to private/internal addresses are blocked by default (SSRF); allow them with
+`CALLBACK_ALLOW_PRIVATE=1` or `CALLBACK_ALLOWED_HOSTS`.
 
-## Plantilles
-Blocs: `text, columns, line, qr, barcode, image, feed, cut, drawer` i `repeat`. Els camps de text admeten Jinja2
-(sandbox): `{{ nom }}`, filtres `money`, `date`, `pad`; `"if": "descompte"` per a blocs condicionals;
-`{"type":"repeat","items":"linies","as":"l","blocks":[...]}` per a llistes.
+## Security notes
+- `API_KEY` is the master key: keep it in `.env` (git-ignored) and use limited keys for browsers and apps.
+- Keys are only accepted via header (`X-API-Key` / `Bearer`), never in URLs. SSE uses one-time 60 s tickets.
+- Set `CORS_ORIGINS` to your real origins in production. Put the service behind HTTPS.
+- See [SECURITY.md](SECURITY.md) to report vulnerabilities.
 
-## Desenvolupament (sense impressora)
+## Development (no printer needed)
 ```bash
 pip install -r requirements-dev.txt
 PRINTER_MODE=dummy API_KEY=secret DB_PATH=:memory: uvicorn app.main:app --reload
 pytest
 ```
-El renderitzat HTML (WeasyPrint) necessita pango: funciona dins Docker; a Windows natiu els seus tests se salten.
+HTML rendering (WeasyPrint) needs pango: it works inside Docker; those tests are skipped on native Windows.
+Full usage guide (templates, keys, permissions): [README.ca.md](README.ca.md). Contributions welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+[MIT](LICENSE)
