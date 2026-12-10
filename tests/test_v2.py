@@ -177,7 +177,10 @@ def test_pdf_too_long(client):
 
 
 def test_html_if_available(client):
-    pytest.importorskip("weasyprint")
+    try:
+        import weasyprint  # noqa: F401
+    except (ImportError, OSError):  # sense pango (p.ex. Windows natiu)
+        pytest.skip("WeasyPrint no disponible")
     r = client.post("/api/print/html", headers=H, json={"html": "<h1>Hola</h1><p>món</p>"})
     assert r.status_code == 200
 
