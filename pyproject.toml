@@ -17,3 +17,4 @@ ignore = ["E701", "E702", "E501", "B008"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
